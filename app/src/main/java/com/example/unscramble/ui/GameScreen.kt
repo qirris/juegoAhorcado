@@ -13,247 +13,193 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.example.unscramble.ui
 
-import android.app.Activity
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme.colorScheme
-import androidx.compose.material3.MaterialTheme.shapes
-import androidx.compose.material3.MaterialTheme.typography
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.unscramble.R
+import com.example.unscramble.data.NORMAL_ATTEMPTS
 import com.example.unscramble.ui.theme.UnscrambleTheme
 
 @Composable
 fun GameScreen(gameViewModel: GameViewModel = viewModel()) {
-    val gameUiState by gameViewModel.uiState.collectAsState()
-    val mediumPadding = dimensionResource(R.dimen.padding_medium)
+    // Recogemos el estado del ViewModel para que Compose actualice lo que se ve.
+    val state by gameViewModel.uiState.collectAsState()
+    GameContent(
+        state = state,
+        onLetterChange = { gameViewModel.updateLetter(it) },
+        onTryLetter = { gameViewModel.tryLetter() },
+        onRestart = { gameViewModel.resetRound() }
+    )
+}
 
+@Composable
+private fun GameContent(
+    state: GameUiState,
+    onLetterChange: (String) -> Unit,
+    onTryLetter: () -> Unit,
+    onRestart: () -> Unit
+) {
+    val padding = dimensionResource(R.dimen.padding_medium)
+
+    // Los componentes reciben datos y eventos desde arriba. El scroll deja sitio al teclado.
     Column(
         modifier = Modifier
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .fillMaxSize()
             .safeDrawingPadding()
-            .padding(mediumPadding),
-        verticalArrangement = Arrangement.Center,
+            .verticalScroll(rememberScrollState())
+            .padding(padding),
+        verticalArrangement = Arrangement.spacedBy(padding),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-
         Text(
             text = stringResource(R.string.app_name),
-            style = typography.titleLarge,
+            style = MaterialTheme.typography.headlineMedium
         )
-        GameLayout(
-            onUserGuessChanged = { gameViewModel.updateUserGuess(it) },
-            wordCount = gameUiState.currentWordCount,
-            userGuess = gameViewModel.userGuess,
-            onKeyboardDone = { gameViewModel.checkUserGuess() },
-            currentScrambledWord = gameUiState.currentScrambledWord,
-            isGuessWrong = gameUiState.isGuessedWordWrong,
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-                .padding(mediumPadding)
-        )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(mediumPadding),
-            verticalArrangement = Arrangement.spacedBy(mediumPadding),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-
-            Button(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { gameViewModel.checkUserGuess() }
-            ) {
-                Text(
-                    text = stringResource(R.string.submit),
-                    fontSize = 16.sp
-                )
-            }
-
-            OutlinedButton(
-                onClick = { gameViewModel.skipWord() },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = stringResource(R.string.skip),
-                    fontSize = 16.sp
-                )
-            }
-        }
-
-        GameStatus(score = gameUiState.score, modifier = Modifier.padding(20.dp))
-
-        if (gameUiState.isGameOver) {
-            FinalScoreDialog(
-                score = gameUiState.score,
-                onPlayAgain = { gameViewModel.resetGame() }
-            )
-        }
-    }
-}
-
-@Composable
-fun GameStatus(score: Int, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier
-    ) {
         Text(
-            text = stringResource(R.string.score, score),
-            style = typography.headlineMedium,
-            modifier = Modifier.padding(8.dp)
+            text = stringResource(R.string.normal_round),
+            style = MaterialTheme.typography.titleMedium
+        )
+        HangmanImage(wrongGuesses = state.wrongGuesses)
+
+        Text(
+            text = state.hiddenWord,
+            style = MaterialTheme.typography.headlineMedium,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = stringResource(R.string.remaining_attempts, state.remainingAttempts, NORMAL_ATTEMPTS),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            text = if (state.usedLetters.isEmpty()) {
+                stringResource(R.string.no_used_letters)
+            } else {
+                stringResource(R.string.used_letters, state.usedLetters.joinToString(", "))
+            },
+            textAlign = TextAlign.Center
         )
 
+        // Al terminar la ronda, el campo de juego deja paso al resultado y al botón de reinicio.
+        if (state.isRoundOver) {
+            val result = if (state.isWordGuessed) R.string.round_won else R.string.round_lost
+            Text(stringResource(result), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.score, state.score))
+            Button(onClick = onRestart) {
+                Text(stringResource(R.string.play_again))
+            }
+        } else {
+            LetterInput(
+                value = state.letterInput,
+                error = state.guessError,
+                onValueChange = onLetterChange,
+                onTryLetter = onTryLetter
+            )
+        }
     }
 }
 
 @Composable
-fun GameLayout(
-    currentScrambledWord: String,
-    wordCount: Int,
-    isGuessWrong: Boolean,
-    userGuess: String,
-    onUserGuessChanged: (String) -> Unit,
-    onKeyboardDone: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val mediumPadding = dimensionResource(R.dimen.padding_medium)
+private fun HangmanImage(wrongGuesses: Int) {
+    // Cada fallo selecciona el PNG que corresponde. El cero muestra el dibujo inicial.
+    val image = when (wrongGuesses) {
+        0 -> R.drawable.ahorcado_0
+        1 -> R.drawable.ahorcado_1
+        2 -> R.drawable.ahorcado_2
+        3 -> R.drawable.ahorcado_3
+        4 -> R.drawable.ahorcado_4
+        5 -> R.drawable.ahorcado_5
+        else -> R.drawable.ahorcado_6
+    }
 
     Card(
-        modifier = modifier,
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(mediumPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(mediumPadding)
-        ) {
-            Text(
-                modifier = Modifier
-                    .clip(shapes.medium)
-                    .background(colorScheme.surfaceTint)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .align(alignment = Alignment.End),
-                text = stringResource(R.string.word_count, wordCount),
-                style = typography.titleMedium,
-                color = colorScheme.onPrimary
-            )
-            Text(
-                text = currentScrambledWord,
-                style = typography.displayMedium
-            )
-            Text(
-                text = stringResource(R.string.instructions),
-                textAlign = TextAlign.Center,
-                style = typography.titleMedium
-            )
-            OutlinedTextField(
-                value = userGuess,
-                singleLine = true,
-                shape = shapes.large,
-                modifier = Modifier.fillMaxWidth(),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = colorScheme.surface,
-                    unfocusedContainerColor = colorScheme.surface,
-                    disabledContainerColor = colorScheme.surface,
-                ),
-                onValueChange = onUserGuessChanged,
-                label = {
-                    if (isGuessWrong) {
-                        Text(stringResource(R.string.wrong_guess))
-                    } else {
-                        Text(stringResource(R.string.enter_your_word))
-                    }
-                },
-                isError = isGuessWrong,
-                keyboardOptions = KeyboardOptions.Default.copy(
-                    imeAction = ImeAction.Done
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = { onKeyboardDone() }
-                )
-            )
-        }
+        Image(
+            painter = painterResource(image),
+            contentDescription = stringResource(R.string.hangman_description, wrongGuesses, NORMAL_ATTEMPTS),
+            modifier = Modifier.fillMaxWidth().height(228.dp)
+        )
     }
 }
 
-/*
- * Creates and shows an AlertDialog with final score.
- */
 @Composable
-private fun FinalScoreDialog(
-    score: Int,
-    onPlayAgain: () -> Unit,
-    modifier: Modifier = Modifier
+private fun LetterInput(
+    value: String,
+    error: GuessError?,
+    onValueChange: (String) -> Unit,
+    onTryLetter: () -> Unit
 ) {
-    val activity = (LocalContext.current as Activity)
+    val errorMessage = when (error) {
+        GuessError.INVALID_LETTER -> R.string.invalid_letter
+        GuessError.REPEATED_LETTER -> R.string.repeated_letter
+        null -> null
+    }
 
-    AlertDialog(
-        onDismissRequest = {
-            // Dismiss the dialog when the user clicks outside the dialog or on the back
-            // button. If you want to disable that functionality, simply use an empty
-            // onCloseRequest.
+    // El botón y la acción del teclado envían el mismo evento al ViewModel.
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
+        singleLine = true,
+        label = {
+            Text(stringResource(R.string.enter_letter))
         },
-        title = { Text(text = stringResource(R.string.congratulations)) },
-        text = { Text(text = stringResource(R.string.you_scored, score)) },
-        modifier = modifier,
-        dismissButton = {
-            TextButton(
-                onClick = {
-                    activity.finish()
-                }
-            ) {
-                Text(text = stringResource(R.string.exit))
-            }
+        isError = errorMessage != null,
+        supportingText = {
+            if (errorMessage != null) Text(stringResource(errorMessage))
         },
-        confirmButton = {
-            TextButton(onClick = onPlayAgain) {
-                Text(text = stringResource(R.string.play_again))
-            }
-        }
+        keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onTryLetter() })
     )
+    Button(onClick = onTryLetter) {
+        Text(stringResource(R.string.submit))
+    }
 }
 
 @Preview(showBackground = true)
 @Composable
-fun GameScreenPreview() {
+private fun GameScreenPreview() {
+    // La vista previa usa datos de ejemplo y se puede ver sin arrancar el juego.
     UnscrambleTheme {
-        GameScreen()
+        GameContent(
+            state = GameUiState(hiddenWord = "_ _ _ A", usedLetters = setOf('A', 'S'), wrongGuesses = 1),
+            onLetterChange = {},
+            onTryLetter = {},
+            onRestart = {}
+        )
     }
 }

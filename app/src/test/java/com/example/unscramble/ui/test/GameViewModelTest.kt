@@ -16,113 +16,96 @@
 
 package com.example.unscramble.ui.test
 
-import com.example.unscramble.data.MAX_NO_OF_WORDS
-import com.example.unscramble.data.SCORE_INCREASE
-import com.example.unscramble.data.getUnscrambledWord
 import com.example.unscramble.ui.GameViewModel
+import com.example.unscramble.ui.GuessError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GameViewModelTest {
-    private val viewModel = GameViewModel()
+    // En las pruebas fijamos una palabra para poder comprobar qué letras se descubren.
+    private val viewModel = GameViewModel(setOf("LLAMA"))
 
     @Test
-    fun gameViewModel_Initialization_FirstWordLoaded() {
-        /**
-         *  Warning: This way to retrieve the uiState works because MutableStateFlow is used. In the
-         *  upcoming units you will learn about advanced usages of StateFlow that creates a stream
-         *  of data and you need to react to handle the stream. For those scenarios you will write
-         *  unit tests using different methods/approaches. This applies to all the usages of
-         *  viewModel.uiState.value in this class.
-         **/
-        val gameUiState = viewModel.uiState.value
-        val unScrambledWord = getUnscrambledWord(gameUiState.currentScrambledWord)
-
-        // Assert that current word is scrambled.
-        assertNotEquals(unScrambledWord, gameUiState.currentScrambledWord)
-        // Assert that current word count is set to 1.
-        assertTrue(gameUiState.currentWordCount == 1)
-        // Assert that initially the score is 0.
-        assertTrue(gameUiState.score == 0)
-        // Assert that wrong word guessed is false.
-        assertFalse(gameUiState.isGuessedWordWrong)
-        // Assert that game is not over.
-        assertFalse(gameUiState.isGameOver)
+    fun startsWithSixAttemptsAndAHiddenWord() {
+        val state = viewModel.uiState.value
+        assertEquals("_ _ _ _ _", state.hiddenWord)
+        assertEquals(6, state.remainingAttempts)
+        assertTrue(state.usedLetters.isEmpty())
+        assertFalse(state.isRoundOver)
     }
 
     @Test
-    fun gameViewModel_IncorrectGuess_ErrorFlagSet() {
-        // Given an incorrect word as input
-        val incorrectPlayerWord = "and"
-
-        viewModel.updateUserGuess(incorrectPlayerWord)
-        viewModel.checkUserGuess()
-
-        val currentGameUiState = viewModel.uiState.value
-        // Assert that score is unchanged
-        assertEquals(0, currentGameUiState.score)
-        // Assert that checkUserGuess() method updates isGuessedWordWrong correctly
-        assertTrue(currentGameUiState.isGuessedWordWrong)
+    fun revealsAllOccurrencesOfALetter() {
+        submit("a")
+        val state = viewModel.uiState.value
+        assertEquals("_ _ A _ A", state.hiddenWord)
+        assertEquals(6, state.remainingAttempts)
+        assertEquals(setOf('A'), state.usedLetters)
     }
 
     @Test
-    fun gameViewModel_CorrectWordGuessed_ScoreUpdatedAndErrorFlagUnset() {
-        var currentGameUiState = viewModel.uiState.value
-        val correctPlayerWord = getUnscrambledWord(currentGameUiState.currentScrambledWord)
+    fun repeatedLetterDoesNotTakeAnotherAttempt() {
+        submit("s")
+        assertEquals(5, viewModel.uiState.value.remainingAttempts)
 
-        viewModel.updateUserGuess(correctPlayerWord)
-        viewModel.checkUserGuess()
-        currentGameUiState = viewModel.uiState.value
-
-        // Assert that checkUserGuess() method updates isGuessedWordWrong is updated correctly.
-        assertFalse(currentGameUiState.isGuessedWordWrong)
-        // Assert that score is updated correctly.
-        assertEquals(SCORE_AFTER_FIRST_CORRECT_ANSWER, currentGameUiState.score)
+        submit("S")
+        val state = viewModel.uiState.value
+        assertEquals(5, state.remainingAttempts)
+        assertEquals(setOf('S'), state.usedLetters)
+        assertEquals(GuessError.REPEATED_LETTER, state.guessError)
     }
 
     @Test
-    fun gameViewModel_WordSkipped_ScoreUnchangedAndWordCountIncreased() {
-        var currentGameUiState = viewModel.uiState.value
-        val correctPlayerWord = getUnscrambledWord(currentGameUiState.currentScrambledWord)
-
-        viewModel.updateUserGuess(correctPlayerWord)
-        viewModel.checkUserGuess()
-        currentGameUiState = viewModel.uiState.value
-        val lastWordCount = currentGameUiState.currentWordCount
-
-        viewModel.skipWord()
-        currentGameUiState = viewModel.uiState.value
-        // Assert that score remains unchanged after word is skipped.
-        assertEquals(SCORE_AFTER_FIRST_CORRECT_ANSWER, currentGameUiState.score)
-        // Assert that word count is increased by 1 after word is skipped.
-        assertEquals(lastWordCount + 1, currentGameUiState.currentWordCount)
+    fun wrongInputDoesNotChangeTheRound() {
+        submit("12")
+        val state = viewModel.uiState.value
+        assertEquals(GuessError.INVALID_LETTER, state.guessError)
+        assertEquals(6, state.remainingAttempts)
+        assertTrue(state.usedLetters.isEmpty())
     }
 
     @Test
-    fun gameViewModel_AllWordsGuessed_UiStateUpdatedCorrectly() {
-        var expectedScore = 0
-        var currentGameUiState = viewModel.uiState.value
-        var correctPlayerWord = getUnscrambledWord(currentGameUiState.currentScrambledWord)
-
-        repeat(MAX_NO_OF_WORDS) {
-            expectedScore += SCORE_INCREASE
-            viewModel.updateUserGuess(correctPlayerWord)
-            viewModel.checkUserGuess()
-            currentGameUiState = viewModel.uiState.value
-            correctPlayerWord = getUnscrambledWord(currentGameUiState.currentScrambledWord)
-            // Assert that after each correct answer, score is updated correctly.
-            assertEquals(expectedScore, currentGameUiState.score)
+    fun sixMissesRevealTheWordAndEndTheRound() {
+        for (letter in "BCDEFG") {
+            submit(letter.toString())
         }
-        // Assert that after all questions are answered, the current word count is up-to-date.
-        assertEquals(MAX_NO_OF_WORDS, currentGameUiState.currentWordCount)
-        // Assert that after 10 questions are answered, the game is over.
-        assertTrue(currentGameUiState.isGameOver)
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isRoundOver)
+        assertFalse(state.isWordGuessed)
+        assertEquals(0, state.remainingAttempts)
+        assertEquals("L L A M A", state.hiddenWord)
+        assertEquals(0, state.score)
+
+        submit("L")
+        assertEquals(state, viewModel.uiState.value)
     }
 
-    companion object {
-        private const val SCORE_AFTER_FIRST_CORRECT_ANSWER = SCORE_INCREASE
+    @Test
+    fun solvingTheWordAddsPointsAndRestartResetsTheRound() {
+        for (letter in "SLAM") {
+            submit(letter.toString())
+        }
+
+        val won = viewModel.uiState.value
+        assertTrue(won.isWordGuessed)
+        assertTrue(won.isRoundOver)
+        assertEquals(45, won.score)
+
+        viewModel.resetRound()
+        val reset = viewModel.uiState.value
+        assertEquals("_ _ _ _ _", reset.hiddenWord)
+        assertEquals(6, reset.remainingAttempts)
+        assertEquals(0, reset.score)
+        assertNull(reset.guessError)
+        assertFalse(reset.isRoundOver)
+    }
+
+    private fun submit(letter: String) {
+        viewModel.updateLetter(letter)
+        viewModel.tryLetter()
     }
 }

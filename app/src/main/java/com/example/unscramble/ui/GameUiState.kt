@@ -13,15 +13,30 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 package com.example.unscramble.ui
 
-/**
- * Data class that represents the game UI state
- */
+import com.example.unscramble.data.NORMAL_ATTEMPTS
+
+// La pantalla recibe una copia de estos datos cada vez que cambia la ronda.
 data class GameUiState(
-    val currentScrambledWord: String = "",
-    val currentWordCount: Int = 1,
+    val hiddenWord: String = "",
+    val letterInput: String = "",
+    val usedLetters: Set<Char> = emptySet(),
+    val wrongGuesses: Int = 0,
     val score: Int = 0,
-    val isGuessedWordWrong: Boolean = false,
-    val isGameOver: Boolean = false
-)
+    val guessError: GuessError? = null,
+    val isWordGuessed: Boolean = false
+) {
+    val remainingAttempts: Int
+        get() = NORMAL_ATTEMPTS - wrongGuesses
+
+    val isRoundOver: Boolean
+        get() = isWordGuessed || remainingAttempts == 0
+}
+
+// El ViewModel indica el tipo de error y la pantalla muestra su texto.
+enum class GuessError {
+    INVALID_LETTER,
+    REPEATED_LETTER
+}
