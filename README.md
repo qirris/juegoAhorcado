@@ -1,21 +1,15 @@
-Unscramble app
-=================================
+# El Ahorcado
 
-Single player game app that displays scrambled words. To play the game, player has to make a
-word using all the letters in the displayed scrambled word.
-This code demonstrates the Android Architecture component- ViewModel and StateFlow.
+Este es mi juego del ahorcado para PMDM. Está hecho en Kotlin con Jetpack Compose.
 
+## Cómo abrirlo
 
-Pre-requisites
---------------
-* Experience with Kotlin syntax.
-* How to create and run a project in Android Studio.
-* How to create composable functions 
+1. Abre la carpeta del proyecto en Android Studio.
+2. Espera a que se sincronice Gradle.
+3. Elige un emulador o conecta un móvil y dale a Run.
 
+## Cómo se juega
 
-Getting Started
----------------
-1. Install Android Studio, if you don't already have it.
-2. Download the sample.
-3. Import the sample into Android Studio.
-4. Build and run the sample.
+Pones tu nombre y eliges una categoría y una dificultad. Vas probando letras hasta adivinar la palabra o quedarte sin intentos. En Ajustes puedes elegir 5 o 10 palabras y activar las pistas. Al final ves el resultado y puedes compartir la puntuación.
+
+Para empezar usé el ejemplo Unscramble de clase.
